@@ -409,8 +409,8 @@
 
 
   // ---- steps: log yesterday's total; weekly averages vs optional target ----
-  var STEP_TARGET = 0;  // 0 = no target set yet; Luke sets per client
-  var STEP_TARGET_FROM = '';  // '' = from the start; 'YYYY-MM-DD' (a Monday) = target applies from that week
+  var STEP_TARGET = 10500;  // set 1 Dec 2026 (prev step avg ~9,288/day over 17 days, 10-30 Nov)
+  var STEP_TARGET_FROM = '2026-11-30';  // target applies from week of Mon 30 Nov
   var WEIGHT_GOAL = 0;        // 0 = no goal set; e.g. 85 shows progress toward 85kg
   var shead=document.getElementById('shead');
   if(STEP_TARGET>0){
