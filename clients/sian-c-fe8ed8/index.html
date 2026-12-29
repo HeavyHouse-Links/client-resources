@@ -105,6 +105,14 @@
   .wkg{font-weight:800;}
   .wdelta{font-size:11.5px; color:var(--muted); font-weight:600; margin-left:8px;}
   .wtoday{background:var(--card-bg); border-radius:var(--radius-sm); padding:9px 10px;}
+  .ciopt{display:flex; align-items:center; gap:12px; width:100%; padding:13px 14px; margin-top:8px;
+    border:1.5px solid var(--pale); border-radius:var(--radius-md); background:#fff; cursor:pointer;
+    font-size:15px; font-weight:700; color:var(--ink);}
+  .ciopt input{position:absolute; opacity:0; width:0; height:0; pointer-events:none;}
+  .ciopt .num{display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px;
+    border-radius:50%; background:var(--card-bg); color:var(--muted); font-size:13px; font-weight:800; flex:0 0 auto;}
+  .ciopt.sel{border-color:var(--ink); background:var(--card-bg);}
+  .ciopt.sel .num{background:var(--ink); color:#fff;}
 </style>
 </head>
 <body>
@@ -117,6 +125,30 @@
 </header>
 
 <div class="banner" id="fribanner">CHECK IN DAY. Two minutes, knock it out below.</div>
+
+<!-- WEEKLY CHECK IN (auto-shows at the top on the check-in day) -->
+<div class="card due" id="cicard" style="display:none;">
+  <h2>Weekly Check In</h2>
+  <p class="sched">How did your week go?</p>
+  <form id="ciform" action="https://submit.jotform.com/submit/263618766793071" method="POST" target="cisink">
+    <input type="hidden" name="formID" value="263618766793071">
+    <input type="hidden" name="simple_spc" value="263618766793071-263618766793071">
+    <input type="hidden" name="q2_textbox0" value="Sian Corporaal">
+    <input type="hidden" name="q3_textbox1" id="ciweek" value="">
+    <div id="ciopts">
+      <label class="ciopt"><input type="radio" name="q4_radio2" required value="5 Nailed it"><span class="num">5</span><span>Nailed it</span></label>
+      <label class="ciopt"><input type="radio" name="q4_radio2" required value="4 Mostly on track"><span class="num">4</span><span>Mostly on track</span></label>
+      <label class="ciopt"><input type="radio" name="q4_radio2" required value="3 Hit &amp; miss"><span class="num">3</span><span>Hit &amp; miss</span></label>
+      <label class="ciopt"><input type="radio" name="q4_radio2" required value="2 Off track"><span class="num">2</span><span>Off track</span></label>
+      <label class="ciopt"><input type="radio" name="q4_radio2" required value="1 Fell off"><span class="num">1</span><span>Fell off</span></label>
+    </div>
+    <label class="cilab" for="cinote">What went well this week, and what didn't?</label>
+    <textarea class="citext" name="q5_textarea3" id="cinote" rows="3" required placeholder="A couple of lines - the wins and the struggles."></textarea>
+    <button class="btn gap" id="cibtn" type="submit" disabled>Send check in</button>
+  </form>
+  <div class="ok" id="ciok">Checked in. Thanks, see you next week.</div>
+  <div class="err" id="cierr">That did not send. Check your signal and try again.</div>
+</div>
 
 <!-- WEIGH IN -->
 <div class="card">
@@ -154,13 +186,6 @@
   <div class="filecount" id="sempty">This week's steps build here from your first log.</div>
 </div>
 
-<!-- WEEKLY CHECK IN -->
-<div class="card" id="cicard">
-  <h2>Weekly Check In</h2>
-  <p class="sched">Every Saturday morning, fasted, before any food or liquid. Photos and questions together, the pose template is inside, one send.</p>
-  <div class="gap"><a class="btn secondary" href="https://form.jotform.com/263520671847058?q3_textbox1=Sian%20Corporaal">Open Check In</a></div>
-</div>
-
 <!-- MEAL PLAN -->
 <div class="card">
   <h2>Your Meal Plan</h2>
@@ -187,21 +212,58 @@
 </footer>
 
 <iframe class="sink" name="wsink" id="wsink"></iframe>
+<iframe class="sink" name="cisink" id="cisink"></iframe>
 
 <script>
 (function(){
   var PAUSED = '';  // '' = active; short note like 'back Monday 7 September' pauses the page
+  var CHECKIN_DAY = 6;  // 0=Sun..6=Sat; weekly check-in auto-shows from this day through Sunday, until answered
   // ---- paused state: soften the page, no nagging while away ----
   if(typeof PAUSED!=='undefined' && PAUSED){
     var fb=document.getElementById('fribanner');
     fb.textContent='ON A BREAK. Nothing to log, '+PAUSED+'.';
     fb.style.display='block';
   }
-  // ---- Saturday check-in reminder: banner + highlighted card, all day Saturday ----
-  if(new Date().getDay() === 6 && !(typeof PAUSED!=='undefined' && PAUSED)){
-    document.getElementById('fribanner').style.display='block';
-    document.getElementById('cicard').classList.add('due');
-  }
+  // ---- weekly check-in: auto-shows at the top from CHECKIN_DAY through Sunday,
+  // until answered that week; posts the one-tap rating to Jotform ----
+  (function initCheckin(){
+    var ciCard=document.getElementById('cicard');
+    if(!ciCard) return;
+    if(typeof PAUSED!=='undefined' && PAUSED){ ciCard.style.display='none'; return; }
+    var now=new Date();
+    var mon=new Date(now); mon.setDate(now.getDate()-((now.getDay()+6)%7));
+    var weekKey=mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0');
+    var done=false; try{ done=localStorage.getItem('hh_checkin_sian-c-fe8ed8')===weekKey; }catch(e){}
+    var dowMon0=(now.getDay()+6)%7, ciDayMon0=(CHECKIN_DAY+6)%7;
+    if(done || dowMon0<ciDayMon0){ ciCard.style.display='none'; return; }
+    document.getElementById('ciweek').value=weekKey;
+    ciCard.style.display='block';
+    var opts=ciCard.querySelectorAll('.ciopt'), cibtn=document.getElementById('cibtn'),
+        cinote=document.getElementById('cinote'), ciradios=ciCard.querySelectorAll('input[name="q4_radio2"]');
+    function updateBtn(){
+      var picked=false; ciradios.forEach(function(r){ if(r.checked) picked=true; });
+      cibtn.disabled = !(picked && cinote.value.trim().length>0);
+    }
+    ciradios.forEach(function(r){
+      r.addEventListener('change', function(){
+        opts.forEach(function(o){ o.classList.remove('sel'); });
+        if(r.parentNode){ r.parentNode.classList.add('sel'); }
+        updateBtn();
+      });
+    });
+    cinote.addEventListener('input', updateBtn);
+    var ciform=document.getElementById('ciform'), ciok=document.getElementById('ciok'),
+        cierr=document.getElementById('cierr'), cisink=document.getElementById('cisink'), cipending=false;
+    ciform.addEventListener('submit', function(){
+      cibtn.disabled=true; cibtn.textContent='...'; ciok.style.display='none'; cierr.style.display='none'; cipending=true;
+      setTimeout(function(){ if(cipending){ cipending=false; cierr.style.display='block'; cibtn.disabled=false; cibtn.textContent='Send check in'; } },20000);
+    });
+    cisink.addEventListener('load', function(){
+      if(!cipending) return; cipending=false;
+      try{ localStorage.setItem('hh_checkin_sian-c-fe8ed8', weekKey); }catch(e){}
+      ciform.style.display='none'; ciok.style.display='block';
+    });
+  })();
   // ---- weigh in ----
   var wform=document.getElementById('wform'), wbtn=document.getElementById('wbtn'),
       wok=document.getElementById('wok'), werr=document.getElementById('werr'),
