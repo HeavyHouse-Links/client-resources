@@ -217,7 +217,7 @@
 <script>
 (function(){
   var PAUSED = '';  // '' = active; short note like 'back Monday 7 September' pauses the page
-  var CHECKIN_DAY = 6;  // 0=Sun..6=Sat; weekly check-in auto-shows from this day through Sunday, until answered
+  var CHECKIN_DAY = 6;  // 0=Sun..6=Sat; weekly check-in auto-shows only on this day (Saturday), until answered
   // ---- paused state: soften the page, no nagging while away ----
   if(typeof PAUSED!=='undefined' && PAUSED){
     var fb=document.getElementById('fribanner');
@@ -234,8 +234,7 @@
     var mon=new Date(now); mon.setDate(now.getDate()-((now.getDay()+6)%7));
     var weekKey=mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0');
     var done=false; try{ done=localStorage.getItem('hh_checkin_kev-c-6642e5')===weekKey; }catch(e){}
-    var dowMon0=(now.getDay()+6)%7, ciDayMon0=(CHECKIN_DAY+6)%7;
-    if(done || dowMon0<ciDayMon0){ ciCard.style.display='none'; return; }
+    if(done || now.getDay()!==CHECKIN_DAY){ ciCard.style.display='none'; return; }
     document.getElementById('ciweek').value=weekKey;
     ciCard.style.display='block';
     var opts=ciCard.querySelectorAll('.ciopt'), cibtn=document.getElementById('cibtn'),
