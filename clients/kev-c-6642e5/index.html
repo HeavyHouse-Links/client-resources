@@ -141,12 +141,8 @@
 <div class="card">
   <h2>Weight Tracker</h2>
   <p class="sched" id="trend"></p>
-  <p class="filecount" id="weekstreak" style="margin-top:6px; display:none;"></p>
-  <p class="filecount" id="milestone" style="margin-top:6px; display:none;"></p>
   <div id="goalbar"></div>
   <svg id="spark" viewBox="0 0 300 100" style="width:100%; height:auto; display:none; margin:6px 0 10px;"></svg>
-  <div id="wtable"></div>
-  <p class="filecount" id="streak" style="margin-top:8px;"></p>
   <div class="filecount" id="wempty">Your history builds here from your first weigh-in.</div>
 </div>
 
@@ -155,8 +151,7 @@
   <h2>Steps</h2>
   <p class="sched" id="shead">Logged each morning with your weigh in.</p>
   <div id="stable" style="margin-top:12px;"></div>
-  <div class="filecount" id="sempty">Your weekly averages build here from your first log.</div>
-  <p class="filecount" id="sstreak" style="margin-top:8px;"></p>
+  <div class="filecount" id="sempty">This week's steps build here from your first log.</div>
 </div>
 
 <!-- WEEKLY CHECK IN -->
@@ -202,7 +197,7 @@
     fb.textContent='ON A BREAK. Nothing to log, '+PAUSED+'.';
     fb.style.display='block';
   }
-  // ---- Friday check-in reminder: banner + highlighted card, all day Friday ----
+  // ---- Saturday check-in reminder: banner + highlighted card, all day Saturday ----
   if(new Date().getDay() === 6 && !(typeof PAUSED!=='undefined' && PAUSED)){
     document.getElementById('fribanner').style.display='block';
     document.getElementById('cicard').classList.add('due');
@@ -251,10 +246,9 @@
     renderTracker(); renderSteps();
   });
 
-  // ---- weight tracker: WEEKLY AVERAGES from weights.json (verified ledger,
-  // updated each morning) merged with local same-day logs so the current week's
-  // running average moves the moment a weigh-in is logged. Daily numbers are
-  // noise; the week average is the signal. ----
+  // ---- weight tracker: clients log DAILY; the card shows WEEKLY AVERAGES plus a
+  // trend line and goal, so one morning's spike never spooks them. Server ledger
+  // weights.json merged with local same-day logs. ----
   function renderTracker(){
     fetch('weights.json?t='+Date.now())
       .then(function(r){ return r.ok ? r.json() : []; })
@@ -268,11 +262,9 @@
             if(!have[e.date]){ entries.push({date:e.date, kg:e.kg}); }
           });
         }catch(e){}
-        var tbl=document.getElementById('wtable'), empty=document.getElementById('wempty'),
-            trend=document.getElementById('trend');
-        if(!entries.length){ tbl.innerHTML=''; empty.style.display='block'; trend.textContent=''; return; }
+        var empty=document.getElementById('wempty'), trend=document.getElementById('trend');
+        if(!entries.length){ empty.style.display='block'; trend.textContent=''; return; }
         empty.style.display='none';
-        // group by week starting Monday
         var weeks={};
         entries.forEach(function(e){
           var d=new Date(e.date+'T00:00:00');
@@ -287,11 +279,9 @@
           return {week:k, n:v.length,
                   avg:Math.round(v.reduce(function(a,b){return a+b;},0)/v.length*10)/10};
         });
-        var months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         var nowD=new Date();
         var curMon=new Date(nowD); curMon.setDate(nowD.getDate()-((nowD.getDay()+6)%7));
         var curKey=curMon.getFullYear()+'-'+String(curMon.getMonth()+1).padStart(2,'0')+'-'+String(curMon.getDate()).padStart(2,'0');
-        // headline: change between first and latest week averages
         var latestAvg=avgs[avgs.length-1].avg, firstAvg=avgs[0].avg;
         if(avgs.length>=2){
           var diff=Math.round((latestAvg-firstAvg)*10)/10;
@@ -300,31 +290,6 @@
         } else {
           trend.textContent='Week one underway. The average is what matters, not the daily number.';
         }
-        // falling-week streak: consecutive COMPLETED weeks with a lower average than the week before
-        var doneAvgs = avgs.filter(function(w){ return w.week !== curKey && w.n >= 3; });
-        var wkRun = 0;
-        for (var i = doneAvgs.length - 1; i >= 1; i--) {
-          if (doneAvgs[i].avg < doneAvgs[i-1].avg) { wkRun++; } else { break; }
-        }
-        var wsEl = document.getElementById('weekstreak');
-        if (wsEl) {
-          wsEl.textContent = wkRun >= 2 ? wkRun + ' weeks in a row trending down.' : '';
-          wsEl.style.display = wkRun >= 2 ? 'block' : 'none';
-        }
-        var mi=document.getElementById('milestone');
-        if (mi) {
-          mi.style.display='none';
-          if (doneAvgs.length >= 2) {
-            var lastDone=doneAvgs[doneAvgs.length-1];
-            var minPrev=Math.min.apply(null, doneAvgs.slice(0,-1).map(function(w){return w.avg;}));
-            if (lastDone.avg < minPrev) {
-              mi.textContent='New best week: '+lastDone.avg+' kg, your lowest weekly average yet.';
-              mi.style.display='block';
-              if (wsEl) { wsEl.style.display='none'; }
-            }
-          }
-        }
-        // goal progress
         var gb=document.getElementById('goalbar');
         if(typeof WEIGHT_GOAL!=='undefined' && WEIGHT_GOAL>0 && avgs.length){
           var togo=Math.round(Math.abs(latestAvg-WEIGHT_GOAL)*10)/10;
@@ -335,7 +300,6 @@
             (reached ? 'Goal reached' : togo.toFixed(1)+' kg to go')+'</span></div>'+
             '<div class="sbar"><i style="width:'+(reached?100:done)+'%"></i></div>';
         } else { gb.innerHTML=''; }
-        // sparkline over weekly averages, every week labelled
         var sp=document.getElementById('spark');
         var line=avgs.slice(-10);
         if(line.length>=3){
@@ -379,30 +343,6 @@
           });
           sp.innerHTML=svg; sp.style.display='block';
         } else { sp.style.display='none'; }
-        // logging streak: consecutive days with a weigh-in, today optional
-        var st=document.getElementById('streak');
-        var dset={}; entries.forEach(function(e){ dset[e.date]=true; });
-        var run=0, cur=new Date();
-        var isoOf=function(dd){ return dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0'); };
-        if(!dset[isoOf(cur)]){ cur.setDate(cur.getDate()-1); }
-        while(dset[isoOf(cur)]){ run++; cur.setDate(cur.getDate()-1); }
-        st.textContent = run>=3 ? run+' days weighed in a row. Keep the chain going.' : '';
-        st.style.display = run>=3 ? 'block' : 'none';
-        var html='';
-        avgs.slice(-12).reverse().forEach(function(w,i,arr){
-          var d=new Date(w.week+'T00:00:00');
-          var label=(w.week===curKey) ? 'This week ('+w.n+(w.n===1?' log':' logs')+' so far)'
-                                      : 'Week of '+d.getDate()+' '+months[d.getMonth()];
-          var prev=arr[i+1];
-          var delta='';
-          if(prev){
-            var dv=Math.round((w.avg-prev.avg)*10)/10;
-            if(dv!==0){ delta='<span class="wdelta">'+(dv>0?'+':'')+dv+'</span>'; }
-          }
-          html+='<div class="wrow'+(w.week===curKey?' wtoday':'')+'"><span class="wdate">'+label+
-                '</span><span><span class="wkg">'+w.avg.toFixed(1)+' kg</span>'+delta+'</span></div>';
-        });
-        tbl.innerHTML=html;
       });
   }
   renderTracker();
@@ -438,56 +378,35 @@
         var tbl=document.getElementById('stable'), empty=document.getElementById('sempty');
         if(!entries.length){ tbl.innerHTML=''; empty.style.display='block'; return; }
         empty.style.display='none';
-        var weeks={};
-        entries.forEach(function(e){
-          var d=new Date(e.date+'T00:00:00');
-          var mon=new Date(d); mon.setDate(d.getDate()-((d.getDay()+6)%7));
-          var key=mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0');
-          (weeks[key]=weeks[key]||[]).push(e.steps);
-        });
-        var keys=Object.keys(weeks).sort();
-        var months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        var isoOf=function(dd){ return dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0'); };
         var nowD=new Date();
         var curMon=new Date(nowD); curMon.setDate(nowD.getDate()-((nowD.getDay()+6)%7));
-        var curKey=curMon.getFullYear()+'-'+String(curMon.getMonth()+1).padStart(2,'0')+'-'+String(curMon.getDate()).padStart(2,'0');
+        var curKey=isoOf(curMon);
+        var onTarget = STEP_TARGET>0 && (!STEP_TARGET_FROM || curKey >= STEP_TARGET_FROM);
+        var dmap={}; entries.forEach(function(e){ dmap[e.date]=e.steps; });
+        var dnames=['M','T','W','T','F','S','S'];
+        var weekVals=[], dh='<div class="dayrow">';
+        for(var di=0; di<7; di++){
+          var dd=new Date(curMon); dd.setDate(curMon.getDate()+di);
+          var dIso=isoOf(dd);
+          var sv=dmap[dIso];
+          if(sv!==undefined){ weekVals.push(sv); }
+          var cls=(sv===undefined)?'':(STEP_TARGET>0?((sv>=STEP_TARGET)?' hit':' low'):' got');
+          dh+='<span class="dchip'+cls+'"><b>'+dnames[di]+'</b>'+(sv===undefined?'\u2013':(Math.round(sv/100)/10)+'k')+'</span>';
+        }
+        dh+='</div>';
         var html='';
-        keys.slice(-12).reverse().forEach(function(k){
-          var v=weeks[k];
-          var avg=Math.round(v.reduce(function(a,b){return a+b;},0)/v.length);
-          var d=new Date(k+'T00:00:00');
-          var label=(k===curKey) ? 'This week ('+v.length+(v.length===1?' log':' logs')+')'
-                                 : 'Week of '+d.getDate()+' '+months[d.getMonth()];
-          var onTarget = STEP_TARGET>0 && (!STEP_TARGET_FROM || k >= STEP_TARGET_FROM);
+        if(weekVals.length){
+          var avg=Math.round(weekVals.reduce(function(a,b){return a+b;},0)/weekVals.length);
           var hit = onTarget && avg>=STEP_TARGET;
-          html+='<div class="wrow'+(k===curKey?' wtoday':'')+'" style="border-bottom:none; padding-bottom:2px;"><span class="wdate">'+label+
-                '</span><span><span class="wkg">'+avg.toLocaleString()+'</span>'+
-                (hit?'<span class="wdelta">\u2713 target</span>':'')+'</span></div>';
+          html+='<div class="wrow wtoday" style="border-bottom:none; padding-bottom:2px;"><span class="wdate">This week avg</span><span><span class="wkg">'+avg.toLocaleString()+'</span>'+(hit?'<span class="wdelta">\u2713 target</span>':'')+'</span></div>';
           if(onTarget){
             var pct=Math.min(100, Math.round(avg/STEP_TARGET*100));
             html+='<div class="sbar"><i style="width:'+pct+'%"></i></div>';
           }
-          if(k===curKey){
-            var dmap={}; entries.forEach(function(e){ dmap[e.date]=e.steps; });
-            var dnames=['M','T','W','T','F','S','S'], dh='<div class="dayrow">';
-            for(var di=0; di<7; di++){
-              var dd=new Date(k+'T00:00:00'); dd.setDate(dd.getDate()+di);
-              var dIso=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0');
-              var sv=dmap[dIso];
-              var cls=(sv===undefined)?'':(STEP_TARGET>0?((sv>=STEP_TARGET)?' hit':' low'):' got');
-              dh+='<span class="dchip'+cls+'"><b>'+dnames[di]+'</b>'+(sv===undefined?'\u2013':(Math.round(sv/100)/10)+'k')+'</span>';
-            }
-            html+=dh+'</div>';
-          }
-        });
+        }
+        html+=dh;
         tbl.innerHTML=html;
-        var sst=document.getElementById('sstreak');
-        var sdset={}; entries.forEach(function(e){ sdset[e.date]=true; });
-        var srun=0, scur=new Date(); scur.setDate(scur.getDate()-1);
-        var sIso=function(dd){ return dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0'); };
-        if(!sdset[sIso(scur)]){ scur.setDate(scur.getDate()-1); }
-        while(sdset[sIso(scur)]){ srun++; scur.setDate(scur.getDate()-1); }
-        sst.textContent = srun>=3 ? srun+' days of steps logged in a row.' : '';
-        sst.style.display = srun>=3 ? 'block' : 'none';
       });
   }
   renderSteps();
