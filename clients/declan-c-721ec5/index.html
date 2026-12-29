@@ -409,8 +409,8 @@
 
 
   // ---- steps: log yesterday's total; weekly averages vs optional target ----
-  var STEP_TARGET = 12500;  // set 29 Dec 2026 (beat 10,500 target, avg ~10,746/day since 30 Nov; raised to challenge). prev: 10,500 from 30 Nov; before that ~9,288 avg 10-30 Nov
-  var STEP_TARGET_FROM = '2026-12-28';  // target applies from week of Mon 28 Dec
+  var STEP_TARGET = 12500;
+  var STEP_TARGET_FROM = '2026-12-28';  // applies from week of Mon 28 Dec
   var WEIGHT_GOAL = 0;        // 0 = no goal set; e.g. 85 shows progress toward 85kg
   var shead=document.getElementById('shead');
   if(STEP_TARGET>0){
